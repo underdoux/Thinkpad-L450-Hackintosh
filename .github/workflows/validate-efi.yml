@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 env:
-  EFI_DIR: EFI-L450-Custom/EFI
+  EFI_DIR: EFI
   OC_VERSION: "1.0.4"
   OC_ZIP_SHA256: cbda28d16de7f78b90f84f4a32fbda89addcbb2af9dab569ea4d61dc7bf3b7bf
 
@@ -33,7 +33,7 @@ jobs:
           "$RUNNER_TEMP/oc/Utilities/ocvalidate/ocvalidate.linux" "$EFI_DIR/OC/config.plist"
 
       - name: File references, load order and duplicates
-        run: python3 -I EFI-L450-Custom/tools/validate_efi.py "$EFI_DIR"
+        run: python3 -I tools/validate_efi.py "$EFI_DIR"
 
       - name: OpenCore binaries match the official release
         run: |
@@ -71,7 +71,7 @@ jobs:
             iasl -d "$f" > /dev/null
             echo "decompiled: $(basename "$f")"
           done
-          iasl -p "$RUNNER_TEMP/SSDT-KBD-L450" EFI-L450-Custom/ACPI-Source/SSDT-KBD-L450.dsl
+          iasl -p "$RUNNER_TEMP/SSDT-KBD-L450" ACPI-Source/SSDT-KBD-L450.dsl
 
       - name: Tool scripts compile
-        run: python3 -I -m py_compile EFI-L450-Custom/tools/*.py
+        run: python3 -I -m py_compile tools/*.py

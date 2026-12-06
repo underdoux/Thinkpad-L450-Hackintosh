@@ -23,7 +23,8 @@ jobs:
         run: |
           name="ThinkPad-L450-OpenCore-1.0.4-${GITHUB_REF_NAME}"
           mkdir -p dist
-          cp -R EFI-L450-Custom "dist/${name}"
+          mkdir -p "dist/${name}"
+          cp -R EFI docs ACPI-Source tools README.md LICENSE "dist/${name}/"
           (cd dist && zip -qr "${name}.zip" "${name}" && sha256sum "${name}.zip" > "${name}.zip.sha256")
           echo "ASSET_NAME=${name}" >> "$GITHUB_ENV"
 
@@ -37,11 +38,12 @@ jobs:
           **Static validation only.** This EFI passed ocvalidate 1.0.4 and the repository checks, but has not yet been booted on hardware. It is published as a pre-release for that reason.
 
           Before use:
-          - Generate your own SMBIOS (serial, MLB, UUID, ROM). The config ships with placeholders. See `INSTALLATION-GUIDE.md` §1.
+          - Generate your own SMBIOS (serial, MLB, UUID, ROM). The config ships with placeholders. See `docs/SMBIOS-GUIDE.md`.
           - Wi-Fi/Bluetooth (RTL8821CE) is not supported. Use Ethernet.
-          - Several ACPI fixes are disabled until checked against your DSDT (Step B).
+          - Several ACPI fixes are disabled until checked against your DSDT (`docs/STEP-B-ACPI.md`).
 
-          Read `HARDWARE-COMPATIBILITY.md`, `INSTALLATION-GUIDE.md`, `TROUBLESHOOTING.md` and `EFI-CHANGELOG.md` in the zip.
+          Only the `EFI` folder goes on the USB / EFI partition. Start with `README.md`, then `docs/INSTALLATION-GUIDE.md`.
+          Changes: `docs/EFI-CHANGELOG.md`.
           EOF
           gh release create "$GITHUB_REF_NAME" \
             "dist/${ASSET_NAME}.zip" "dist/${ASSET_NAME}.zip.sha256" \
