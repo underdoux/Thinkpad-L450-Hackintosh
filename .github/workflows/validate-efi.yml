@@ -1,0 +1,77 @@
+name: Validate EFI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  EFI_DIR: EFI-L450-Custom/EFI
+  OC_VERSION: "1.0.4"
+  OC_ZIP_SHA256: cbda28d16de7f78b90f84f4a32fbda89addcbb2af9dab569ea4d61dc7bf3b7bf
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download OpenCore ${{ env.OC_VERSION }} (pinned SHA-256)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/oc.zip" \
+            "https://github.com/acidanthera/OpenCorePkg/releases/download/${OC_VERSION}/OpenCore-${OC_VERSION}-RELEASE.zip"
+          echo "${OC_ZIP_SHA256}  $RUNNER_TEMP/oc.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/oc.zip" -d "$RUNNER_TEMP/oc"
+
+      - name: ocvalidate
+        run: |
+          chmod +x "$RUNNER_TEMP/oc/Utilities/ocvalidate/ocvalidate.linux"
+          "$RUNNER_TEMP/oc/Utilities/ocvalidate/ocvalidate.linux" "$EFI_DIR/OC/config.plist"
+
+      - name: File references, load order and duplicates
+        run: python3 -I EFI-L450-Custom/tools/validate_efi.py "$EFI_DIR"
+
+      - name: OpenCore binaries match the official release
+        run: |
+          for f in BOOT/BOOTx64.efi OC/OpenCore.efi OC/Drivers/OpenRuntime.efi \
+                   OC/Drivers/OpenHfsPlus.efi OC/Drivers/ResetNvramEntry.efi OC/Tools/OpenShell.efi; do
+            cmp "$EFI_DIR/$f" "$RUNNER_TEMP/oc/X64/EFI/$f"
+            echo "identical: $f"
+          done
+
+      - name: No personal SMBIOS values committed
+        run: |
+          python3 -I - "$EFI_DIR/OC/config.plist" <<'EOF'
+          import plistlib, sys
+          generic = plistlib.load(open(sys.argv[1], "rb"))["PlatformInfo"]["Generic"]
+          expected = {
+              "SystemSerialNumber": "W00000000001",
+              "MLB": "M0000000000000001",
+              "SystemUUID": "00000000-0000-0000-0000-000000000000",
+              "ROM": bytes.fromhex("112233445566"),
+          }
+          bad = [key for key, value in expected.items() if generic.get(key) != value]
+          if bad:
+              sys.exit(f"config.plist contains non-placeholder SMBIOS values: {', '.join(bad)}. "
+                       "Keep personal values out of the repository.")
+          print("SMBIOS fields are placeholders")
+          EOF
+
+      - name: ACPI tables decompile and sources compile
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq acpica-tools
+          mkdir -p "$RUNNER_TEMP/acpi"
+          cp "$EFI_DIR"/OC/ACPI/*.aml "$RUNNER_TEMP/acpi/"
+          for f in "$RUNNER_TEMP"/acpi/*.aml; do
+            iasl -d "$f" > /dev/null
+            echo "decompiled: $(basename "$f")"
+          done
+          iasl -p "$RUNNER_TEMP/SSDT-KBD-L450" EFI-L450-Custom/ACPI-Source/SSDT-KBD-L450.dsl
+
+      - name: Tool scripts compile
+        run: python3 -I -m py_compile EFI-L450-Custom/tools/*.py

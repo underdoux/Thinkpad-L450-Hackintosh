@@ -1,0 +1,13 @@
+version: 2
+updates:
+  # Keeps the GitHub Actions used in .github/workflows up to date.
+  # OpenCore and kexts are not package-managed; update them manually.
+  - package-ecosystem: github-actions
+    directory: "/"
+    target-branch: main
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+    labels:
+      - dependencies
